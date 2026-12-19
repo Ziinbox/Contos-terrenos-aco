@@ -917,7 +917,7 @@ function d20Ask(who,onHit,onMiss,att){if(arOpen)return;att=att||tgt;const pr=arP
  el.onclick=e=>{const b=e.target.closest('button');if(!b){if(e.target===el)close();return}if(b.dataset.a){arB=Math.max(-20,Math.min(50,arB+(b.dataset.a==='p'?1:-1)));try{localStorage.setItem('mesa_arb',arB)}catch(er){}paint();return}if(b.classList.contains('x')){close();return}if(b.classList.contains('go'))roll()}}
 function arMissMsg(c,who){return c.k==='cf'?'💥 Falha crítica! '+who+' perde o ataque e os outros ataques do turno. O inimigo pode contra-atacar.':'✕ Falha: '+who+' errou o ataque (rolou '+c.t+').'}
 function arGate(who,fn,miss,att){d20Ask(who,ar=>{const a0=AR;AR=ar;try{fn()}finally{AR=a0}},c=>{arSpent='';if(miss)miss(c);else{const a0=AR,t0=toast;AR={...c,miss:1};toast=()=>{};try{fn()}catch(e){}finally{AR=a0;toast=t0}fix=null;wpOpen=false;mk=null;lnN=0;try{showFix()}catch(e){}draw()}toast(arMissMsg(c,who)+(arSpent?'\n'+arSpent:''))},att)}
-function applyDmg(t){if(arDodge(t))return;if(fix&&fix.sp)return spApply(t);if(sMae&&heroOf(t)&&fix&&!/^cura/.test(fix.key||'')){maeHeal(t,(fix.v||0)*Math.max(1,Math.min(20,cmb|0||1)));return}if(sHitMk&&t!==tgt&&!(maxOf(t)>0&&curS(t,0)===0&&false))sHitMk.forEach(k=>mkAdd(t,k.n,k.d,k.dur,'d'));const n=Math.max(1,Math.min(20,cmb|0||1));if(n===1||/^cura/.test(fix.key))return applyDmg1(t);
+function applyDmg(t){if(arDodge(t))return;if(fix&&fix.sp)return spApply(t);if(sMae&&heroOf(t)&&fix&&!/^cura/.test(fix.key||'')){maeHeal(t,(fix.v||0)*Math.max(1,Math.min(20,cmb|0||1)));return}if(sHitMk&&t!==tgt&&!(maxOf(t)>0&&curS(t,0)===0&&false))sHitMk.forEach(k=>{if(['Sanguessuga','Derrubado','Desarmado'].includes(k.n)?curS(t,1)>0:curS(t,2)>0)return;mkAdd(t,k.n,k.d,k.dur,'d')});const n=Math.max(1,Math.min(20,cmb|0||1));if(n===1||/^cura/.test(fix.key))return applyDmg1(t);
 const sv=TM,buf=[],sc0=CB;TM=buf;CB={dmg:0,ab:0,lost:0};let c;try{for(let i=0;i<n;i++)applyDmg1(t)}finally{TM=sv;c=CB;CB=sc0}
 const p=tlb(t.pid),who=p?p.name:t.l,m0=buf[0]||'',i0=m0.indexOf(' em '+who+': '),head=i0>0?m0.slice(0,i0):m0;
 if(!c.dmg){say(m0);return}
@@ -1081,6 +1081,32 @@ function tpDraw(g){if(!tpOn()||!tgt)return;const src=tgt,R=tpRange(src),S=v=>v*s
  if(TP.d&&TP.T.length){for(const p of tpPlan(src,TP.T,TP.d)){if(p.skip)continue;const w=(p.t.w||1)*grid,hh=(p.t.h||1)*grid;g.fillStyle=p.fog?'rgba(160,110,255,.35)':'rgba(120,200,255,.35)';g.strokeStyle=p.fog?'#a7f':'#7cf';g.lineWidth=2;g.fillRect(X(p.x-w/2),Y(p.y-hh/2),S(w),S(hh));g.strokeRect(X(p.x-w/2),Y(p.y-hh/2),S(w),S(hh))}}
  g.restore()}
 
+// ===== Aríete e Salto feroz =====
+let LP={rc:null,d:null},LPX=null;
+function lpOn(){const on=!!(fix&&fix.rc&&fix.rc.leap);if(on&&LP.rc!==fix.rc)LP={rc:fix.rc,d:null};return on}
+function mvSz(t){return{w:t.w||1,h:t.h||1}}
+function mvOcc(src,x,y){const{w,h}=mvSz(src);return tokens.find(q=>q!==src&&tpOver(x,y,w,h,q.x,q.y,q.w||1,q.h||1)&&!(maxOf(q)>0&&curS(q,0)===0))}
+function mvFoe(src,q){return !!q&&q!==src&&spHeroLike(q)!==spHeroLike(src)}
+function ramPlan(src,p){const a=Math.atan2(p.y-src.y,p.x-src.x),k=Math.round(a/(Math.PI/4)),dx=Math.round(Math.cos(k*Math.PI/4)),dy=Math.round(Math.sin(k*Math.PI/4));let x=src.x,y=src.y,foe=null,n=0;
+ const{w:sw,h:sh}=mvSz(src);for(let i=0;i<15;i++){const nx=x+dx*grid,ny=y+dy*grid;if(nx-sw*grid/2<bx-1||ny-sh*grid/2<by-1||nx+sw*grid/2>bx+W+1||ny+sh*grid/2>by+H+1)break;if(blocked(x,y,nx,ny))break;const q=mvOcc(src,nx,ny);if(q){if(mvFoe(src,q))foe=q;break}x=nx;y=ny;n++}return{x,y,foe,n}}
+function lpCheck(src,d){if(!d)return 'Escolha o local do salto.';if(d.x<bx||d.y<by||d.x>bx+W||d.y>by+H)return 'Escolha um local dentro do mapa.';if(tpDist(src,d)>6)return 'O salto alcança até 6 casas (o local está a '+tpDist(src,d)+').';if(blocked(src.x,src.y,d.x,d.y))return 'Uma parede bloqueia o salto.';if(mvOcc(src,d.x,d.y))return 'Escolha uma casa livre para cair.';return ''}
+function lpTap(p){const src=tgt;if(!src)return false;if(LP.d)return false;const{w,h}=mvSz(src),d={x:snap(p.x,w),y:snap(p.y,h)},e=lpCheck(src,d);if(e){toast(e);return true}LP.d=d;mk=null;showFix();draw();return true}
+function mvDo(src,x,y){if(x===src.x&&y===src.y)return;src.x=x;src.y=y;try{if(window.MESA_BC)bcLive({t:'live',fin:1,m:[{u:src.u,x:Math.round(x),y:Math.round(y)}]})}catch(e){}lastTok=''}
+// prévia: local do salto
+{const _tpd=tpDraw;tpDraw=function(g){_tpd(g);try{if(!lpOn()||!tgt)return;const src=tgt,S=v=>v*sc,X=x=>x*sc+ox,Y=y=>y*sc+oy,h=6.5*grid;g.save();g.strokeStyle='rgba(255,190,90,.85)';g.setLineDash([6,5]);g.lineWidth=2;g.strokeRect(X(src.x-h),Y(src.y-h),S(2*h),S(2*h));g.setLineDash([]);
+ if(LP.d){const{w,h:hh}=mvSz(src);g.fillStyle='rgba(255,190,90,.35)';g.strokeStyle='#fb5';g.lineWidth=3;g.fillRect(X(LP.d.x-w*grid/2),Y(LP.d.y-hh*grid/2),S(w*grid),S(hh*grid));g.strokeRect(X(LP.d.x-w*grid/2),Y(LP.d.y-hh*grid/2),S(w*grid),S(hh*grid));g.beginPath();g.moveTo(X(src.x),Y(src.y));g.lineTo(X(LP.d.x),Y(LP.d.y));g.stroke()}g.restore()}catch(e){}}}
+{const _pm=placeMk;placeMk=function(p){if(lpOn()&&!LP.d){lpTap(p);return}return _pm(p)}}
+{const _sf=showFix;showFix=function(){const r=_sf.apply(this,arguments);try{const el=$('#dmt');if(el&&fix&&fix.rc){if(fix.rc.leap)el.textContent=LP.d?'Selecione o alvo do ataque':'Selecione o local do salto (até 6 casas)';else if(fix.rc.ram)el.textContent='Selecione a direção do avanço'}}catch(e){}return r}}
+// salto: o alvo precisa estar no alcance da arma a partir do local da queda
+{const _ap=arPre;arPre=function(){const rc=fix&&fix.sp?fix.rc:null;if(rc&&rc.leap){const src=tgt,d=LPX||LP.d,e=lpCheck(src,d);if(e){toast(e);return false}if(!mk||!mk.t){toast('Selecione o alvo do ataque.');return false}const x0=src.x,y0=src.y;src.x=d.x;src.y=d.y;try{const ri=rangeInfo(mk);if(!ri.ok){toast('Fora de alcance: do local do salto, '+nameOf(src)+' alcança '+ri.a+' casa'+(ri.a>1?'s':'')+' e o alvo fica a '+ri.d+'.');return false}}finally{src.x=x0;src.y=y0}return true}
+ if(rc&&rc.ram){if(!mk){toast('Selecione a direção do avanço.');return false}return true}return _ap.apply(this,arguments)}}
+function ramGo(rc,hit){const src=tgt;if(!src||!mk)return null;const P=ramPlan(src,mk);mvDo(src,P.x,P.y);cNoteAll('💥 '+nameOf(src)+' avançou '+P.n+' casa'+(P.n===1?'':'s')+(P.foe?' e acertou '+nameOf(P.foe):' sem atingir ninguém')+'.');return P}
+function leapGo(){const src=tgt,d=LPX||LP.d;if(!src||lpCheck(src,d))return false;mvDo(src,d.x,d.y);LP.d=null;cNoteAll('🦘 '+nameOf(src)+' saltou para outra posição.');return true}
+{const _sc=spCast;spCast=function(){const rc=fix&&fix.rc;if(rc&&rc.ram){const src=tgt,P=ramPlan(src,mk);if(!P.foe){const cu=src.np??src.nm,need=(heroOf(src)&&!src.dz)?(rc.cost||0):0;if(need>0&&(!src.nm||cu<need)){toast('Mana insuficiente ('+fmt(cu)+'/'+fmt(need)+').');return false}if(need>0)src.np=cu-need;ramGo(rc);toast('Aríete: '+nameOf(src)+' avançou '+P.n+' casa'+(P.n===1?'':'s')+' sem atingir nenhum inimigo.');save();draw();pubSoon();return true}
+  const x0=src.x,y0=src.y,mk0=mk;mk={x:P.foe.x,y:P.foe.y,w:P.foe.w||1,h:P.foe.h||1,t:P.foe};src.x=P.x;src.y=P.y;const r=_sc.apply(this,arguments);src.x=x0;src.y=y0;if(r===false){mk=mk0;return r}mk=mk0;ramGo(rc);save();draw();pubSoon();return r}
+ if(rc&&rc.leap){const src=tgt,d=LPX||LP.d,e=lpCheck(src,d);if(e){toast(e);return false}const x0=src.x,y0=src.y;src.x=d.x;src.y=d.y;const r=_sc.apply(this,arguments);src.x=x0;src.y=y0;if(r===false)return r;leapGo();save();draw();pubSoon();return r}return _sc.apply(this,arguments)}}
+// errou o D20: o movimento acontece mesmo assim
+{const _as=arSpend;arSpend=function(){try{const rc=fix&&fix.rc;if(rc&&rc.ram)ramGo(rc);else if(rc&&rc.leap)leapGo();if(rc&&(rc.ram||rc.leap)){lastTok='';save();draw();pubSoon()}}catch(e){}return _as.apply(this,arguments)}}
 function distSeg(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l)):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
 function drawWalls(){const lw=Math.max(grid*.1,5/sc),all=walls.map((w,i)=>[w,i]);if(drag&&drag.wd&&drag.w)all.push([drag.w,-1]);cx.lineCap='round';
 for(const[w,i]of all){const[ex,ey]=wEnd(w),ax=w.x*grid,ay=w.y*grid;
@@ -1284,10 +1310,10 @@ const INV='https://claude.ai/artifact/NaiREQVACbrw7FDsJ1jzv8';
 $('#ivb').onclick=async()=>{ivLoad();const L=await window.MESA_START();$('#ivl').value=L;$('#ivm').textContent=window.MESA_NOTE||'';$('#inv').hidden=false};
 $('#ivx').onclick=()=>{$('#inv').hidden=true};
 $('#ivc').onclick=async()=>{const i=$('#ivl');i.focus();i.select();try{await navigator.clipboard.writeText($('#ivl').value);$('#ivm').textContent='Link copiado.'}catch(e){let ok=false;try{ok=document.execCommand('copy')}catch(e2){}$('#ivm').textContent=ok?'Link copiado.':'Selecione o link acima e copie manualmente.'}};
-function sendMoves(d){const L=d.grp?[...d.o.keys()]:[d.t];const m=L.filter(t=>t.u).map(t=>{const o={u:t.u,x:Math.round(t.x),y:Math.round(t.y)};if(!d.grp&&d.path){let p=d.path;if(p.length>60){const k=Math.ceil(p.length/60);p=p.filter((_,i)=>i%k===0)}o.path=p}return o});if(m.length)window.MESA_SEND({t:'mv',m})}
+function sendMoves(d){const L=d.grp?[...d.o.keys()]:[d.t];const m=L.filter(t=>t.u).map(t=>{const o={u:t.u,x:Math.round(t.x),y:Math.round(t.y)};if(t.mvu!==undefined)o.mu=t.mvu|0;if(!d.grp&&d.path){let p=d.path;if(p.length>60){const k=Math.ceil(p.length/60);p=p.filter((_,i)=>i%k===0)}o.path=p}return o});if(m.length)window.MESA_SEND({t:'mv',m})}
 function sendAtk(){if(!window.MESA_SEND||!tgt||!fix)return;if(tpOn()){if(tpNext())return;if(!TP.T.length||!TP.d){toast('Selecione o alvo e o local.');return}window.MESA_SEND({t:'atk',src:tgt.u,key:fix.key,sp:fix.sp.id,mk:{x:TP.d.x,y:TP.d.y,w:1,h:1},tp:{t:TP.T.map(t=>t.u),d:TP.d}});tpReset();mk=null;showFix();draw();return}const kk=fix.key,isL=!!lnN;if(!isL&&!mk){toast('Marque um ponto no mapa primeiro.');return}
 const fid={cura:'#hex',curaA:'#caf',curaRm:'#crf'}[kk]||'#dex',ex=(kk==='curaA'||kk==='curaRm')?0:(kk==='cura'?hextra():extra()),v=kk==='curaA'?armV('#caf'):kk==='curaRm'?armV('#crf'):0;
-window.MESA_SEND({t:'atk',ar:AR?{r:AR.r,b:AR.b0}:undefined,gi:fix.gi?1:0,cb:cmb,src:tgt.u,inf:(kk==='fis'||kk==='mag')&&infOn(tgt)?infK:null,key:kk,wi:fix.wi,am:fix.am||'',sp:fix.sp?fix.sp.id:undefined,b:fix.b,pen:!!pen,area:fixA,ln:lnN,ld:lnD,mk:isL?null:{x:mk.x,y:mk.y,w:mk.w,h:mk.h,tu:mk.t&&mk.t.u},xv:ex,v});
+window.MESA_SEND({t:'atk',lp:(fix.rc&&fix.rc.leap&&LP.d)?{x:LP.d.x,y:LP.d.y}:undefined,ar:AR?{r:AR.r,b:AR.b0}:undefined,gi:fix.gi?1:0,cb:cmb,src:tgt.u,inf:(kk==='fis'||kk==='mag')&&infOn(tgt)?infK:null,key:kk,wi:fix.wi,am:fix.am||'',sp:fix.sp?fix.sp.id:undefined,b:fix.b,pen:!!pen,area:fixA,ln:lnN,ld:lnD,mk:isL?null:{x:mk.x,y:mk.y,w:mk.w,h:mk.h,tu:mk.t&&mk.t.u},xv:ex,v});
 $(fid).value='';mk=null;showFix();draw()}
 function netRecv(m,pid){if(ROLE!=='gm'||!m||!m.t||!pid)return;if(m.t==='dice'){const x={t:'dice',d:m.d,b:m.b,r:m.r,c:m.c,lb:typeof m.lb==='string'?m.lb.slice(0,40):undefined,who:nickNow(pid)||'Jogador'};dOther(x);if(window.MESA_BC)window.MESA_BC(x,pid);return}const reply=x=>{if(window.MESA_REPLY)window.MESA_REPLY(pid,x)};
 if(m.t==='ptr'){const x={t:'ptr',id:pid,on:m.on?1:0,x:m.x,y:m.y,c:m.c,n:m.n};ptrRecv(x);if(window.MESA_BC)window.MESA_BC(x,pid);return}if(m.t==='msq'){qRecv(m.l);return}if(FRECV(m,pid,reply)||CRECV(m,pid,reply))return;if(!roster.players.includes(pid)){reply({t:'msg',text:'Você ainda não foi definido como jogador pelo mestre.'});return}
@@ -1777,6 +1803,8 @@ if(n==='lanca de pedra'&&rc.dmg)rc.dmg.v=(dm.terra||0)+10*(lv.geo||0);
 const gA={'fortificar':[5,10],'placa de granito':[50,20],'protecao da rocha mae':[100,20]}[n];if(gA){rc.gA=gA[0]+gA[1]*(lv.geo||0);rc.mode='ally'}
 if(n==='supernova'&&rc.dmg)rc.dmg.v=(dm.fogo||0)+Math.floor((p.hp||0)*.75);
 if(n==='golpe debilitante'){rc.wx={};rc.wxMk=[M('Aleijado')];rc.dmg=null;rc.mkE=[];rc.notes=[];rc.mode='point'}
+if(n==='ariete'){rc.ram=1;rc.strikes=1;rc.mode='point';rc.area=0;rc.line=0;rc.dmg=null;rc.mkE=[M('Derrubado')];rc.notes=[]}
+if(n==='salto feroz'){rc.leap=1;rc.strikes=1;rc.mode='point';rc.area=0;rc.line=0;rc.dmg=null;rc.mkE=[];rc.notes=[]}
 if(n==='ataque poderoso'){rc.strikes=1;rc.line=6;rc.mode='line';rc.dmg=null;rc.mkE=[M('Derrubado')];rc.notes=[]}
 if(n==='onda de projeteis'){rc.shots=1;rc.hits=1;rc.area=5;rc.line=0;rc.mode='area';rc.mkE=[];rc.mkA=[];rc.notes=[]}
 if(n==='chuva de projeteis'){rc.shots=3;rc.hits=1;rc.mkE=[];rc.mkA=[];rc.mode='area';rc.notes=[]}
@@ -1994,8 +2022,8 @@ function runSp0(m,pid,reply){const src=tokens.find(t=>t.u===m.src),p=src&&tlb(sr
 const rc=spRecipe(s,spCaster(src));rc.n=s.n;rc.id=s.id;const sv={tgt,fix,fixA,mk,lnN,lnD,xv,pen,cmb},who=nickNow(pid)||'Jogador',cap=[],old=toast;
 tgt=src;fix={k:-1,key:spKey(rc),v:0,wn:s.n,sp:s,rc,wi:m.wi===undefined?undefined:m.wi|0,b:Math.max(-20,Math.min(50,m.b|0)),am:String(m.am||'').slice(0,60)};fixA=rc.area?Math.min(8,Math.ceil((rc.area-1)/2)):0;lnN=rc.line?Math.min(30,rc.line):0;lnD=(((m.ld|0)%8)+8)%8;mk=null;
 if(rc.mode==='self'||rc.mode==='all')mk={x:src.x,y:src.y,w:src.w||1,h:src.h||1,t:src};else if(!lnN){const mm=m.mk||{},t=mm.tu?tokens.find(z=>z.u===mm.tu):null;mk=t?{x:t.x,y:t.y,w:t.w||1,h:t.h||1,t}:{x:snap(+mm.x||0,1),y:snap(+mm.y||0,1),w:1,h:1,t:null}}
-xv=0;pen=false;cmb=Math.max(1,Math.min(20,m.cb|0||1));toast=t=>{cap.push(t)};TPX=rc.tele?(m.tp&&Array.isArray(m.tp.t)?{t:m.tp.t.map(String),d:m.tp.d&&{x:+m.tp.d.x,y:+m.tp.d.y}}:{t:[],d:null}):null;
-try{confirmArea()}catch(e){cap.push('Erro ao conjurar.')}finally{TPX=null;cmb=sv.cmb;toast=old;tgt=sv.tgt;fix=sv.fix;fixA=sv.fixA;mk=sv.mk;lnN=sv.lnN;lnD=sv.lnD;xv=sv.xv;pen=sv.pen}
+xv=0;pen=false;cmb=Math.max(1,Math.min(20,m.cb|0||1));toast=t=>{cap.push(t)};LPX=(rc.leap&&m.lp&&isFinite(+m.lp.x)&&isFinite(+m.lp.y))?{x:+m.lp.x,y:+m.lp.y}:null;TPX=rc.tele?(m.tp&&Array.isArray(m.tp.t)?{t:m.tp.t.map(String),d:m.tp.d&&{x:+m.tp.d.x,y:+m.tp.d.y}}:{t:[],d:null}):null;
+try{confirmArea()}catch(e){cap.push('Erro ao conjurar.')}finally{TPX=null;LPX=null;cmb=sv.cmb;toast=old;tgt=sv.tgt;fix=sv.fix;fixA=sv.fixA;mk=sv.mk;lnN=sv.lnN;lnD=sv.lnD;xv=sv.xv;pen=sv.pen}
 const txt=cap.join('\n')||'Sem efeito.';reply({t:'msg',text:txt});toast(who+':\n'+txt);draw()}
 // ---- interface ----
 // Magias vinculadas ao token (editor da biblioteca)
