@@ -614,7 +614,7 @@ cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);
 cx.setTransform(dpr*sc,0,0,dpr*sc,dpr*ox,dpr*oy);
 const vx0=-ox/sc-grid*3,vy0=-oy/sc-grid*3,vx1=(cv.width/dpr-ox)/sc+grid*3,vy1=(cv.height/dpr-oy)/sc+grid*3;
 cx.fillStyle='#8a8576';cx.fillRect(bx,by,W,H);
-for(const p of pcs){if(p.x*grid>vx1||(p.x+p.cols)*grid<vx0||p.y*grid>vy1||(p.y+p.rows)*grid<vy0)continue;cx.drawImage(mip(p.im,p.cols*grid,p.rows*grid),p.x*grid,p.y*grid,p.cols*grid,p.rows*grid)}
+for(const p of pcs){if(p.x*grid>vx1||(p.x+p.cols)*grid<vx0||p.y*grid>vy1||(p.y+p.rows)*grid<vy0)continue;if(!p.im||(p.im.complete===true&&!p.im.naturalWidth&&!p.im.width))continue;cx.drawImage(mip(p.im,p.cols*grid,p.rows*grid),p.x*grid,p.y*grid,p.cols*grid,p.rows*grid)}
 if(showGrid){cx.strokeStyle='rgba(0,0,0,.35)';cx.lineWidth=1/sc;cx.beginPath();
 const gx0=Math.max(by*0+bx,bx+Math.floor((vx0-bx)/grid)*grid),gx1=Math.min(bx+W+1,vx1),gy0=Math.max(by,by+Math.floor((vy0-by)/grid)*grid),gy1=Math.min(by+H+1,vy1),yy0=Math.max(by,vy0),yy1=Math.min(by+H,vy1),xx0=Math.max(bx,vx0),xx1=Math.min(bx+W,vx1);for(let x=gx0;x<=gx1;x+=grid){cx.moveTo(x,yy0);cx.lineTo(x,yy1)}for(let y=gy0;y<=gy1;y+=grid){cx.moveTo(xx0,y);cx.lineTo(xx1,y)}cx.stroke()}
 drawWalls();try{hdCheck()}catch(e){}for(const t of tokens){const tw=t.w||1,th=t.h||1,rx=tw*grid*.46,ry=th*grid*.46,r=Math.min(rx,ry),im=timg.get(t.pid);
@@ -1258,7 +1258,7 @@ if(sig!==lastMap){if(!assetsNS)throw{code:'noassets'};const arr=[];for(const p o
 const ns=uid();await RDB.doc('scene/map').set(clean({sid:ns,grid,W,H,bx,by,pcs:arr}));sid=ns;lastMap=sig;lastTok='';pubFogVer=-1}
 if(pubFogVer!==fogVer&&Date.now()-fogChg>500){await RDB.doc('scene/fog').set({sid,fo,png:fogPng()});pubFogVer=fogVer}
 for(const t of tokens){const p=tlb(t.pid);if(p&&p.img&&(!p.aid||!window.ASSET[p.aid])&&assetsNS){const r=await assetsNS.upload(p.img,{kind:'tok',type:p.img.type||'image/png'});p.aid=r.id;put('tokens',p)}}
-if(indActive()){const all=pubAll(),gp=window.MESA_GUESTS(),s=JSON.stringify([all,walls,tokens.map(t=>[t.ow,!!t.lz]),gp,fogVer]);if(s!==lastTok){lastTok=s;const ws=walls.map(wPub);await RDB.doc('scene/tokens').set(clean({sid,tokens:[],walls:ws,fo:true,iv:1}));for(const pid of gp){const v=viewFor(pid,all);visU[pid]=new Set(v.map(o=>o.u));window.MESA_REPLY(pid,{t:'doc',path:'scene/tokens',data:clean({sid,tokens:v,walls:ws,fo:true,iv:1})})}}}
+if(indActive()){const all=pubAll(),gp=window.MESA_GUESTS(),s=JSON.stringify([all,walls,tokens.map(t=>[t.ow,!!t.lz]),gp,fogVer]);if(s!==lastTok){lastTok=s;const ws=walls.map(wPub);await RDB.doc('scene/tokens').set(clean({sid,tokens:[],walls:ws,fo:true,iv:1}));for(const pid of gp){const v=viewFor(pid,all);visU[pid]=new Set(v.map(o=>o.u));window.MESA_REPLY(pid,{t:'doc',path:'scene/tokens',data:clean({sid,tokens:v,walls:ws,fo:true,iv:1,pv:1})})}}}
 else{const tk=pubTokens(),s=JSON.stringify([tk,walls,fo]);if(s!==lastTok){await RDB.doc('scene/tokens').set(clean({sid,tokens:tk,walls:walls.map(wPub),fo}));lastTok=s}}
 }catch(e){pubErr=Date.now()+15000;toast('Não consegui enviar a mesa aos jogadores'+(e&&e.code==='noassets'?': a página não tem permissão para enviar imagens.':e&&e.code?' ('+e.code+').':'.'))}
 pubBusy=false;if(Date.now()>=pubErr&&pubFogVer!==fogVer)pubSoon()}
@@ -1270,7 +1270,7 @@ function sceneNew(d){grid=d.grid;W=d.W;H=d.H;bx=d.bx;by=d.by;pcs=(d.pcs||[]).map
 fog.width=Math.ceil(W);fog.height=Math.ceil(H);const g=fog.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,fog.width,fog.height);lastFogPng=null;fogOn=true;tokens=[];walls=[];sel.clear();setTgt(null);fit();$('#hint').textContent='Mesa do mestre ao vivo';applyDocs()}
 function tokImg(t){if(!t.ia||!t.pid||timg.has(t.pid))return;const im=new Image();im.onload=()=>{timg.set(t.pid,im);draw()};im.src=bu(t.ia)}
 function applyDocs(){if(!cs)return;const f=scDocs.f,t=scDocs.t;
-if(t&&t.sid===cs){const o=tgt;const oldT=new Map(tokens.map(z=>[z.u,z]));tokens=(t.tokens||[]).map(q=>{const n={...q},o=oldT.get(q.u),now=performance.now();if(o&&o._tx!==undefined){n._tx=o._tx;n._ty=o._ty;n.x=o.x;n.y=o.y}else if(o&&((o._lv&&now-o._lv<1200)||(o._lf&&now-o._lf<3000))){n.x=o.x;n.y=o.y}if(o){n._lv=o._lv;n._lf=o._lf}return n});walls=(t.walls||[]).map(w=>({...w}));fogOn=!!t.fo;sel.clear();tokens.forEach(tokImg);if(o){const n=tokens.find(q=>q.pid===o.pid&&Math.hypot(q.x-o.x,q.y-o.y)<grid*1.5);if(n)tgt=n;else setTgt(null)}}
+if(t&&t.sid===cs&&!(t.iv&&!t.pv)){const o=tgt;const oldT=new Map(tokens.map(z=>[z.u,z]));tokens=(t.tokens||[]).map(q=>{const n={...q},o=oldT.get(q.u),now=performance.now();if(o&&o._tx!==undefined){n._tx=o._tx;n._ty=o._ty;n.x=o.x;n.y=o.y}else if(o&&((o._lv&&now-o._lv<1200)||(o._lf&&now-o._lf<3000))){n.x=o.x;n.y=o.y}if(o){n._lv=o._lv;n._lf=o._lf}return n});walls=(t.walls||[]).map(w=>({...w}));fogOn=!!t.fo;sel.clear();tokens.forEach(tokImg);if(o){const n=tokens.find(q=>q.pid===o.pid&&Math.hypot(q.x-o.x,q.y-o.y)<grid*1.5);if(n)tgt=n;else setTgt(null)}}
 if(f&&f.sid===cs&&f.png&&f.png!==lastFogPng){lastFogPng=f.png;const im=new Image();im.onload=()=>{const g=fog.getContext('2d');g.clearRect(0,0,fog.width,fog.height);g.drawImage(im,0,0,fog.width,fog.height);draw()};im.src=f.png}
 draw()}
 function nickNow(id){const q=RM&&RM.peers().find(p=>p.by===id&&p.presence&&p.presence.nick);return q?String(q.presence.nick).slice(0,24):(roster.nicks||{})[id]||''}
